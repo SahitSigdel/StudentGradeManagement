@@ -1,0 +1,33 @@
+@page "/"
+@inject AuthService Auth
+
+<div class="dashboard-page">
+    <div class="page-heading">
+        <h1>Dashboard</h1>
+        <p class="page-subtitle">Welcome to your gradebook. Today is @todayText.</p>
+    </div>
+
+    <div class="overview-grid">
+        <div class="card overview-card">
+            <h2>Students</h2>
+            <p>Add, search and manage student records.</p>
+            <a class="btn primary" href="/students">Open students</a>
+        </div>
+
+        <div class="card overview-card">
+            <h2>Subjects</h2>
+            <p>Subjects, assessments and weightings.</p>
+            <span class="soon-label">Coming next</span>
+        </div>
+
+        <div class="card overview-card">
+            <h2>Security</h2>
+            <p>Change your password or PIN.</p>
+            <a class="btn primary" href="/account">Open settings</a>
+        </div>
+    </div>
+</div>
+
+@code {
+    private readonly string todayText = DateTime.Today.ToString("dddd, d MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
+}

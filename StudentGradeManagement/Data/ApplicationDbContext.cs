@@ -5,15 +5,17 @@ namespace StudentGradeManagement.Data;
 
 /// <summary>
 /// The bridge between the C# model classes and the SQLite database.
-/// Authentication uses one table: Users.
+/// It stores the teacher account (Users) and the student records (Students).
 /// </summary>
 public class  ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : DbContext(options)
 {
     public DbSet<User> Users => Set<User>();
+    public DbSet<Student> Students => Set<Student>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ConfigureUsers(modelBuilder);
+        ConfigureStudents(modelBuilder);
     }
 
     /// <summary>
@@ -56,6 +58,27 @@ public class  ApplicationDbContext(DbContextOptions<ApplicationDbContext> option
             entity.Property(u => u.Role).IsRequired().HasMaxLength(30);
             entity.Property(u => u.SecurityQuestion).IsRequired().HasMaxLength(200);
             entity.Property(u => u.SecurityAnswerHash).IsRequired();
+        });
+    }
+
+    private static void ConfigureStudents(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Student>(entity =>
+        {
+            entity.ToTable("Students");
+            entity.HasKey(s => s.StudentId);
+
+            // Unique student numbers. NOCASE makes "STU-001" and "stu-001" count as the same number.
+            entity.Property(s => s.StudentNumber)
+                .IsRequired().HasMaxLength(20).UseCollation("NOCASE");
+            entity.HasIndex(s => s.StudentNumber).IsUnique();
+
+            entity.Property(s => s.FullName).IsRequired().HasMaxLength(100);
+            entity.Property(s => s.Gender).IsRequired().HasMaxLength(20);
+            entity.Property(s => s.Email).IsRequired().HasMaxLength(120);
+            entity.Property(s => s.Phone).IsRequired().HasMaxLength(30);
+            entity.Property(s => s.Programme).IsRequired().HasMaxLength(100);
+            entity.Property(s => s.EnrollmentDate).IsRequired();
         });
     }
 }

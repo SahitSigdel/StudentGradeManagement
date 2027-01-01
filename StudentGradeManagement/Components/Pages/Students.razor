@@ -1,0 +1,275 @@
+@page "/students"
+@inherits PageBase
+@inject StudentService StudentsService
+
+<div class="students-page">
+    <div class="page-heading-row">
+        <div class="page-heading">
+            <h1>Students</h1>
+            <p class="page-subtitle">Add, search, edit and remove student records.</p>
+        </div>
+        <button class="btn primary" @onclick="StartAdd">Add student</button>
+    </div>
+
+    @if (showForm)
+    {
+        <div class="card student-form-card">
+            <div class="card-heading">
+                <h2>@(editingId is null ? "Add student" : "Edit student")</h2>
+                <button type="button" class="btn small" @onclick="CloseForm">Close</button>
+            </div>
+
+            <form @onsubmit="Save">
+                <div class="form-grid">
+                    <label>Student number
+                        <input @bind="studentNumber" maxlength="20" autocomplete="off" placeholder="e.g. STU-2026-001" />
+                    </label>
+                    <label>Full name
+                        <input @bind="fullName" maxlength="100" autocomplete="off" placeholder="e.g. Ama Mensah" />
+                    </label>
+                    <label>Gender
+                        <select @bind="gender">
+                            <option value="">Select gender</option>
+                            @foreach (var option in Student.Genders)
+                            {
+                                <option value="@option">@option</option>
+                            }
+                        </select>
+                    </label>
+                    <label>Date of birth
+                        <input type="date" @bind="dateOfBirth" />
+                    </label>
+                    <label>Email
+                        <input type="email" @bind="email" maxlength="120" autocomplete="off" placeholder="Optional, e.g. name@example.com" />
+                    </label>
+                    <label>Phone
+                        <input type="tel" @bind="phone" maxlength="30" autocomplete="off" placeholder="Optional" />
+                    </label>
+                    <label>Programme
+                        <input @bind="programme" maxlength="100" autocomplete="off" placeholder="Optional, e.g. BSc Computer Science" />
+                    </label>
+                    <label>Enrolment date
+                        <input type="date" @bind="enrollmentDate" />
+                    </label>
+                </div>
+                <div class="actions">
+                    <button class="btn primary">@(editingId is null ? "Add student" : "Save changes")</button>
+                    <button type="button" class="btn" @onclick="CloseForm">Cancel</button>
+                </div>
+            </form>
+        </div>
+    }
+
+    <div class="card">
+        <div class="toolbar">
+            <input type="search" value="@search" @oninput="OnSearchChanged"
+                   placeholder="Search by name, number, programme, email or phone" aria-label="Search students" />
+            @if (search != "")
+            {
+                <button type="button" class="btn" @onclick="ClearSearch">Clear</button>
+            }
+            <span class="muted result-count">
+                @students.Count @(students.Count == 1 ? "student" : "students")
+            </span>
+        </div>
+
+        @if (students.Count == 0)
+        {
+            <div class="empty-state">
+                @if (search != "")
+                {
+                    <p>No students match "@search".</p>
+                    <button type="button" class="btn" @onclick="ClearSearch">Clear search</button>
+                }
+                else
+                {
+                    <p>No students yet. Add the first student to get started.</p>
+                    <button type="button" class="btn primary" @onclick="StartAdd">Add student</button>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Student no.</th>
+                            <th>Full name</th>
+                            <th>Gender</th>
+                            <th>Programme</th>
+                            <th>Contact</th>
+                            <th>Enrolled</th>
+                            <th><span class="sr-only">Actions</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var student in students)
+                        {
+                            <tr @key="student.StudentId">
+                                <td class="cell-main">@student.StudentNumber</td>
+                                <td class="cell-main">@student.FullName</td>
+                                <td>@student.Gender</td>
+                                <td>@(student.Programme == "" ? "—" : student.Programme)</td>
+                                <td>
+                                    @if (student.Email != "")
+                                    {
+                                        <div>@student.Email</div>
+                                    }
+                                    @if (student.Phone != "")
+                                    {
+                                        <div class="cell-sub">@student.Phone</div>
+                                    }
+                                    @if (student.Email == "" && student.Phone == "")
+                                    {
+                                        <span class="cell-sub">—</span>
+                                    }
+                                </td>
+                                <td>@student.EnrollmentDate.ToString("yyyy-MM-dd")</td>
+                                <td>
+                                    <div class="row-actions">
+                                        @if (deleteId == student.StudentId)
+                                        {
+                                            <span class="confirm-text">Delete?</span>
+                                            <button type="button" class="btn small danger" @onclick="() => Delete(student.StudentId)">Yes, delete</button>
+                                            <button type="button" class="btn small" @onclick="CancelDelete">Cancel</button>
+                                        }
+                                        else
+                                        {
+                                            <button type="button" class="btn small" @onclick="() => StartEdit(student.StudentId)">Edit</button>
+                                            <button type="button" class="btn small danger" @onclick="() => AskDelete(student.StudentId)">Delete</button>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private List<Student> students = [];
+    private string search = "";
+
+    private bool showForm;
+    private int? editingId;
+    private int? deleteId;
+
+    private string studentNumber = "", fullName = "", gender = "", email = "", phone = "", programme = "";
+    private DateTime? dateOfBirth;
+    private DateTime enrollmentDate = DateTime.Today;
+
+    protected override void OnInitialized() => Load();
+
+    private void Load()
+    {
+        Run(() => students = StudentsService.Search(search));
+    }
+
+    private void OnSearchChanged(ChangeEventArgs args)
+    {
+        search = args.Value?.ToString() ?? "";
+        Load();
+    }
+
+    private void ClearSearch()
+    {
+        search = "";
+        Load();
+    }
+
+    private void StartAdd()
+    {
+        ResetForm();
+        showForm = true;
+        deleteId = null;
+        Toast.Clear();
+    }
+
+    private void StartEdit(int studentId)
+    {
+        var student = students.FirstOrDefault(s => s.StudentId == studentId);
+        if (student is null)
+            return;
+
+        editingId = student.StudentId;
+        studentNumber = student.StudentNumber;
+        fullName = student.FullName;
+        gender = student.Gender;
+        dateOfBirth = student.DateOfBirth;
+        email = student.Email;
+        phone = student.Phone;
+        programme = student.Programme;
+        enrollmentDate = student.EnrollmentDate;
+        showForm = true;
+        deleteId = null;
+        Toast.Clear();
+    }
+
+    private void Save()
+    {
+        var student = new Student
+        {
+            StudentNumber = studentNumber,
+            FullName = fullName,
+            Gender = gender,
+            DateOfBirth = dateOfBirth,
+            Email = email,
+            Phone = phone,
+            Programme = programme,
+            EnrollmentDate = enrollmentDate
+        };
+
+        var saved = editingId is null
+            ? Run(() => StudentsService.Add(student), "Student added.")
+            : Run(() => StudentsService.Update(editingId.Value, student), "Student details updated.");
+
+        if (!saved)
+            return;
+
+        CloseForm();
+        Load();
+    }
+
+    private void AskDelete(int studentId)
+    {
+        deleteId = studentId;
+        Toast.Clear();
+    }
+
+    private void CancelDelete() => deleteId = null;
+
+    private void Delete(int studentId)
+    {
+        var deleted = Run(() => StudentsService.Delete(studentId), "Student deleted.");
+        if (!deleted)
+            return;
+
+        deleteId = null;
+        if (editingId == studentId)
+            CloseForm();
+        Load();
+    }
+
+    private void CloseForm()
+    {
+        showForm = false;
+        ResetForm();
+    }
+
+    private void ResetForm()
+    {
+        editingId = null;
+        studentNumber = "";
+        fullName = "";
+        gender = "";
+        dateOfBirth = null;
+        email = "";
+        phone = "";
+        programme = "";
+        enrollmentDate = DateTime.Today;
+    }
+}
