@@ -1,0 +1,84 @@
+@page "/login"
+@layout EmptyLayout
+@inject AuthService Auth
+@inject NavigationManager Nav
+
+<PageTitle>Sign In</PageTitle>
+
+<div class="auth-page">
+    <div class="auth-card">
+        <div class="auth-logo">SGMS</div>
+        <h1>Teacher Sign In</h1>
+        <p class="muted">Student Grade Management System</p>
+
+        @if (!string.IsNullOrEmpty(error))
+        {
+            <div class="alert-error" role="alert">@error</div>
+        }
+
+        <form @onsubmit="HandleLogin" @onsubmit:preventDefault>
+            <label for="username">Username</label>
+            <input id="username"
+                   @bind="username"
+                   autocomplete="username"
+                   placeholder="admin_teacher"
+                   disabled="@busy" />
+
+            <label for="secret">Password or 4-digit PIN</label>
+            <input id="secret"
+                   type="password"
+                   @bind="secret"
+                   autocomplete="current-password"
+                   placeholder="Enter password or PIN"
+                   disabled="@busy" />
+
+            <button type="submit" disabled="@busy">
+                @(busy ? "Signing in..." : "Sign In")
+            </button>
+        </form>
+
+        <p class="hint">
+            Default account: <strong>admin_teacher</strong><br />
+            Password: <strong>admin123</strong> &middot; PIN: <strong>1234</strong>
+        </p>
+    </div>
+</div>
+
+@code {
+    private string username = string.Empty;
+    private string secret = string.Empty;
+    private string? error;
+    private bool busy;
+
+    protected override void OnInitialized()
+    {
+        if (Auth.IsAuthenticated)
+        {
+            Nav.NavigateTo("/");
+        }
+    }
+
+    private async Task HandleLogin()
+    {
+        if (busy)
+        {
+            return;
+        }
+
+        busy = true;
+        error = null;
+
+        var (success, message) = await Auth.LoginAsync(username, secret);
+        busy = false;
+
+        if (success)
+        {
+            Nav.NavigateTo("/");
+        }
+        else
+        {
+            error = message;
+            secret = string.Empty;
+        }
+    }
+}

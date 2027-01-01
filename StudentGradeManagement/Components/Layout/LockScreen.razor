@@ -1,0 +1,48 @@
+@inherits PageBase
+@inject AuthService Auth
+@inject NavigationManager Navigation
+
+<div class="overlay">
+    <div class="lock-card" role="dialog" aria-modal="true" aria-label="Session lock">
+        <div class="auth-head">
+            <span class="auth-logo">SGMS</span>
+            <h1>Session locked</h1>
+            <p>Enter your PIN to continue.</p>
+        </div>
+        <form @onsubmit="Unlock">
+            <label>PIN
+                <input @ref="pinInput" type="password" inputmode="numeric" maxlength="6" autocomplete="off" @bind="pin" placeholder="Enter your PIN" />
+            </label>
+            <button class="btn primary wide">Unlock</button>
+            <button type="button" class="btn wide" @onclick="Logout">Log out</button>
+        </form>
+    </div>
+</div>
+
+@code {
+    private ElementReference pinInput;
+    private string pin = "";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            await pinInput.FocusAsync();
+    }
+
+    private void Unlock()
+    {
+        Run(() =>
+        {
+            Auth.LoginWithPin(pin);
+            Toast.Clear();
+        });
+        pin = "";
+    }
+
+    private void Logout()
+    {
+        pin = "";
+        Auth.Logout();
+        Navigation.NavigateTo("/");
+    }
+}

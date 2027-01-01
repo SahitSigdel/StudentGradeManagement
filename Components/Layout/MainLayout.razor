@@ -1,17 +1,28 @@
 ﻿@inherits LayoutComponentBase
+@inject AuthService Auth
+@inject NavigationManager Nav
 
-<div class="page">
-    <div class="sidebar">
-        <NavMenu/>
-    </div>
+<div class="app-shell">
+    <header class="app-bar">
+        <span class="brand">SGMS</span>
+        @if (Auth.IsAuthenticated)
+        {
+            <div class="bar-right">
+                <span class="user-name">@Auth.CurrentUser?.Username</span>
+                <button type="button" class="logout-btn" @onclick="Logout">Logout</button>
+            </div>
+        }
+    </header>
 
-    <main>
-        <div class="top-row px-4">
-            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
-        </div>
-
-        <article class="content px-4">
-            @Body
-        </article>
+    <main class="app-content">
+        @Body
     </main>
 </div>
+
+@code {
+    private void Logout()
+    {
+        Auth.Logout();
+        Nav.NavigateTo("/login");
+    }
+}
