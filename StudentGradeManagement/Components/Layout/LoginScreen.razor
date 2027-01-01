@@ -1,0 +1,115 @@
+@inherits PageBase
+@inject AuthService Auth
+
+<div class="auth-page">
+    @if (!Auth.HasAccount)
+    {
+        @* First launch: one teacher account is created on this computer. *@
+        <div class="auth-card setup">
+            <div class="auth-head">
+                <span class="auth-logo">SGMS</span>
+                <h1>Create account</h1>
+                <p>Set up the teacher account for this computer.</p>
+            </div>
+
+            <form @onsubmit="CreateAccount">
+                <label>Username
+                    <input @bind="username" autocomplete="off" placeholder="e.g. admin_teacher" />
+                </label>
+                <label>Password
+                    <input type="password" @bind="password" placeholder="At least 8 characters" />
+                </label>
+                <label>PIN
+                    <input type="password" inputmode="numeric" maxlength="6" @bind="pin" placeholder="4–6 digits" />
+                </label>
+                <label>Security question
+                    <input @bind="question" />
+                </label>
+                <label>Security answer
+                    <input @bind="answer" autocomplete="off" placeholder="Used to reset your password or PIN" />
+                </label>
+                <button class="btn primary wide">Create account</button>
+            </form>
+        </div>
+    }
+    else
+    {
+        <div class="auth-card">
+            <div class="auth-head">
+                <span class="auth-logo">SGMS</span>
+                <h1>Sign in</h1>
+                <p>Student Grade Management System</p>
+            </div>
+
+            <form @onsubmit="Login">
+                @if (mode == "password")
+                {
+                    <label>Username
+                        <input @bind="username" autocomplete="username" placeholder="e.g. admin_teacher" />
+                    </label>
+                    <label>Password
+                        <input type="password" @bind="password" autocomplete="current-password" placeholder="Enter your password" />
+                    </label>
+                }
+                else
+                {
+                    <label>PIN
+                        <input type="password" inputmode="numeric" maxlength="6" @bind="pin" placeholder="Enter your PIN" />
+                    </label>
+                }
+                <button class="btn primary wide">Sign in</button>
+            </form>
+
+            <div class="auth-links">
+                <button type="button" class="link" @onclick="ToggleMode">
+                    @(mode == "password" ? "Use PIN instead" : "Use password instead")
+                </button>
+                <a href="/forgot-password">Forgot password?</a>
+                <a href="/forgot-pin">Forgot PIN?</a>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private string mode = "password"; // sign-in method: password or pin
+
+    private string username = "", password = "", pin = "", answer = "";
+    private string question = "What was the name of your first school?";
+
+    private void ToggleMode()
+    {
+        mode = mode == "password" ? "pin" : "password";
+        password = pin = "";
+        Toast.Clear();
+    }
+
+    protected override void OnInitialized()
+    {
+        // Do not bring a sign-in error back when returning from a recovery page.
+        if (Toast.IsError)
+            Toast.Clear();
+    }
+
+    private void CreateAccount()
+    {
+        Run(() =>
+        {
+            Auth.CreateAccount(username, password, pin, question, answer);
+            Auth.LoginWithPin(pin);
+        }, "Welcome. Your account is ready.");
+    }
+
+    private void Login()
+    {
+        Run(() =>
+        {
+            if (mode == "pin")
+                Auth.LoginWithPin(pin);
+            else
+                Auth.LoginWithPassword(username, password);
+            Toast.Clear();
+        });
+        password = pin = "";
+    }
+}

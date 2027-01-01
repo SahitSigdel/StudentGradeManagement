@@ -1,0 +1,39 @@
+@implements IDisposable
+@inject ToastService Toast
+
+@if (Toast.Message != "")
+{
+    <div class="toast @(Toast.IsError ? "error" : "")" role="@(Toast.IsError ? "alert" : "status")">
+        <span>@Toast.Message</span>
+        <button aria-label="Close message" @onclick="Toast.Clear">&#x2715;</button>
+    </div>
+}
+
+@code {
+    private const int SecondsToShow = 6;
+    private CancellationTokenSource? timer;
+
+    protected override void OnInitialized() => Toast.Changed += Refresh;
+
+    private void Refresh() => InvokeAsync(async () =>
+    {
+        StateHasChanged();
+        timer?.Cancel();
+
+        // Errors stay until they are closed. Other messages hide by themselves.
+        if (Toast.Message == "" || Toast.IsError)
+            return;
+
+        var newTimer = new CancellationTokenSource();
+        timer = newTimer;
+        await Task.Delay(TimeSpan.FromSeconds(SecondsToShow));
+        if (!newTimer.IsCancellationRequested)
+            Toast.Clear();
+    });
+
+    public void Dispose()
+    {
+        timer?.Cancel();
+        Toast.Changed -= Refresh;
+    }
+}

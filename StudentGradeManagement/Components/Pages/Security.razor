@@ -1,0 +1,57 @@
+@page "/"
+@page "/account"
+@inherits PageBase
+@inject AuthService Auth
+@inject NavigationManager Navigation
+
+<div class="account-page">
+    <div class="page-heading">
+        <h1>Account</h1>
+        <p class="page-subtitle">Signed in as <strong>@Auth.Username</strong></p>
+    </div>
+
+    <div class="account-grid">
+        <div class="card">
+            <h2>Change password or PIN</h2>
+            <p class="muted">Leave a field empty to keep it as it is.</p>
+            <form @onsubmit="ChangeCredentials">
+                <label>Current password
+                    <input type="password" autocomplete="current-password" @bind="currentPassword" placeholder="Enter your current password" />
+                </label>
+                <label>New password
+                    <input type="password" autocomplete="new-password" @bind="newPassword" placeholder="At least 8 characters (optional)" />
+                </label>
+                <label>New PIN
+                    <input type="password" inputmode="numeric" maxlength="6" autocomplete="off" @bind="newPin" placeholder="4–6 digits (optional)" />
+                </label>
+                <button class="btn primary">Update credentials</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <h2>Session</h2>
+            <p class="muted">Lock the app to keep this page open, or log out to return to sign in.</p>
+            <div class="actions">
+                <button class="btn" @onclick="Auth.Lock">Lock</button>
+                <button class="btn primary" @onclick="Logout">Log out</button>
+            </div>
+            <p class="note">Passwords, PINs and security answers are stored only on this computer as salted hashes.</p>
+        </div>
+    </div>
+</div>
+
+@code {
+    private string currentPassword = "", newPassword = "", newPin = "";
+
+    private void ChangeCredentials()
+    {
+        if (Run(() => Auth.ChangeCredentials(currentPassword, newPassword, newPin), "Your sign-in details were updated."))
+            currentPassword = newPassword = newPin = "";
+    }
+
+    private void Logout()
+    {
+        Auth.Logout();
+        Navigation.NavigateTo("/");
+    }
+}

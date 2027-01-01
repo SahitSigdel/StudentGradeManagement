@@ -1,0 +1,100 @@
+@inherits PageBase
+@inject AuthService Auth
+@inject NavigationManager Navigation
+
+@if (canRecover)
+{
+    <div class="auth-page">
+        <div class="auth-card">
+            <div class="auth-head">
+                <span class="auth-logo">SGMS</span>
+                <h1>@(IsPinReset ? "Forgot PIN" : "Forgot password")</h1>
+                <p>
+                    @(IsPinReset
+                        ? "Answer your security question to set a new PIN."
+                        : "Answer your security question to set a new password.")
+                </p>
+            </div>
+
+            <div class="auth-question">
+                <span>Security question</span>
+                @Auth.SecurityQuestion
+            </div>
+
+            <form @onsubmit="ResetCredentials">
+                <label>Security answer
+                    <input @bind="answer" autocomplete="off" placeholder="Your answer" />
+                </label>
+
+                @if (IsPinReset)
+                {
+                    <label>New PIN
+                        <input type="password" inputmode="numeric" maxlength="6" autocomplete="off"
+                               @bind="pin" placeholder="4–6 digits" />
+                    </label>
+                }
+                else
+                {
+                    <label>New password
+                        <input type="password" autocomplete="new-password"
+                               @bind="password" placeholder="At least 8 characters" />
+                    </label>
+                    <label>Confirm new password
+                        <input type="password" autocomplete="new-password"
+                               @bind="confirmPassword" placeholder="Re-enter your new password" />
+                    </label>
+                }
+
+                <button class="btn primary wide">@(IsPinReset ? "Save new PIN" : "Save new password")</button>
+            </form>
+
+            <div class="auth-links">
+                <a href="/">Back to sign in</a>
+                <a href="@(IsPinReset ? "/forgot-password" : "/forgot-pin")">
+                    @(IsPinReset ? "Forgot password?" : "Forgot PIN?")
+                </a>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsPinReset { get; set; }
+
+    private bool canRecover;
+    private string answer = "", password = "", confirmPassword = "", pin = "";
+
+    protected override void OnInitialized()
+    {
+        canRecover = Auth.HasAccount && !Auth.IsLoggedIn;
+        if (!canRecover)
+        {
+            Navigation.NavigateTo("/", replace: true);
+            return;
+        }
+
+        // Do not carry an old sign-in error onto the recovery page.
+        Toast.Clear();
+    }
+
+    private void ResetCredentials()
+    {
+        if (!IsPinReset && password != confirmPassword)
+        {
+            Toast.Error("The new passwords do not match.");
+            return;
+        }
+
+        // Forgot password changes only the password; Forgot PIN changes only the PIN.
+        var saved = IsPinReset
+            ? Run(() => Auth.ResetPin(answer, pin))
+            : Run(() => Auth.ResetPassword(answer, password));
+        if (!saved)
+            return;
+
+        Toast.Success(IsPinReset
+            ? "PIN saved. Sign in with your new PIN."
+            : "Password saved. Sign in with your new password.");
+        Navigation.NavigateTo("/", replace: true);
+    }
+}
