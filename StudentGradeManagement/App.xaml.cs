@@ -11,7 +11,7 @@ public partial class App : Application
     {
         return new Window(new MainPage())
         {
-            Title = "SGMS Account",
+            Title = "Student Grade Management System",
             Width = 900,
             Height = 720,
             MinimumWidth = 480,

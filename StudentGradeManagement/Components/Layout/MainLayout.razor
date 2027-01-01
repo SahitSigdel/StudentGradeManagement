@@ -20,24 +20,43 @@
     else
     {
         @* The page stays open behind the lock screen. *@
-        <div class="session @(Auth.IsLocked ? "blurred" : "")" inert="@Auth.IsLocked">
-            <header class="session-header">
-                <div class="session-brand"><strong>SGMS</strong><span>Account</span></div>
-                <button class="btn" @onclick="Auth.Lock">Lock</button>
-            </header>
-            <main class="session-content">
-                <ErrorBoundary @ref="errorBoundary">
-                    <ChildContent>@Body</ChildContent>
-                    <ErrorContent Context="exception">
-                        <div class="card">
-                            <h2>This page could not be shown</h2>
-                            <p class="muted">Your saved data is safe. Try again to continue.</p>
-                            <button class="btn primary" @onclick="() => Recover(exception)">Try again</button>
-                        </div>
-                    </ErrorContent>
-                </ErrorBoundary>
-            </main>
+        <div class="app-shell @(Auth.IsLocked ? "blurred" : "")" inert="@Auth.IsLocked">
+            <aside class="sidebar">
+                <div class="sidebar-brand">SGMS</div>
+
+                <nav class="sidebar-nav" aria-label="Main navigation">
+                    <NavLink href="/" Match="NavLinkMatch.All">Dashboard</NavLink>
+                    <NavLink href="/students">Students</NavLink>
+                    <NavLink href="/subjects">Subjects</NavLink>
+                </nav>
+
+                <div class="sidebar-footer">
+                    <NavLink href="/account">Settings</NavLink>
+                    <button type="button" class="sidebar-logout" @onclick="Logout">Logout</button>
+                </div>
+            </aside>
+
+            <div class="main-area">
+                <header class="topbar">
+                    <span class="topbar-title">@PageTitle</span>
+                    <button type="button" class="topbar-lock" @onclick="Auth.Lock">Lock</button>
+                </header>
+
+                <main class="page-content">
+                    <ErrorBoundary @ref="errorBoundary">
+                        <ChildContent>@Body</ChildContent>
+                        <ErrorContent Context="exception">
+                            <div class="card">
+                                <h2>This page could not be shown</h2>
+                                <p class="muted">Your saved data is safe. Try again to continue.</p>
+                                <button class="btn primary" @onclick="() => Recover(exception)">Try again</button>
+                            </div>
+                        </ErrorContent>
+                    </ErrorBoundary>
+                </main>
+            </div>
         </div>
+
         @if (Auth.IsLocked)
         {
             <LockScreen />
@@ -60,6 +79,15 @@
         }
     }
 
+    private string PageTitle => new Uri(Navigation.Uri).AbsolutePath.TrimEnd('/').ToLowerInvariant() switch
+    {
+        "" => "Dashboard",
+        "/students" => "Students",
+        "/subjects" => "Subjects",
+        "/account" => "Settings",
+        _ => "SGMS"
+    };
+
     protected override void OnInitialized()
     {
         Auth.Changed += Refresh;
@@ -77,6 +105,12 @@
     {
         Logger.Error(exception);
         errorBoundary?.Recover();
+    }
+
+    private void Logout()
+    {
+        Auth.Logout();
+        Navigation.NavigateTo("/");
     }
 
     public void Dispose()
