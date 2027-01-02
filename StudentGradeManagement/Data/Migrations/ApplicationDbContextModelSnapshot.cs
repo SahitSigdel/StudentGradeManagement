@@ -17,6 +17,44 @@ namespace StudentGradeManagement.Data.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
+            modelBuilder.Entity("StudentGradeManagement.Models.AssessmentComponent", b =>
+                {
+                    b.Property<int>("ComponentId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("MaxMarks")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<int>("SubjectId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<int>("WeightPercent")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("ComponentId");
+
+                    b.HasIndex("SubjectId", "Name")
+                        .IsUnique();
+
+                    b.HasIndex("SubjectId", "Type")
+                        .IsUnique();
+
+                    b.ToTable("AssessmentComponents", (string)null);
+                });
+
             modelBuilder.Entity("StudentGradeManagement.Models.Student", b =>
                 {
                     b.Property<int>("StudentId")
@@ -68,6 +106,31 @@ namespace StudentGradeManagement.Data.Migrations
                     b.ToTable("Students", (string)null);
                 });
 
+            modelBuilder.Entity("StudentGradeManagement.Models.Subject", b =>
+                {
+                    b.Property<int>("SubjectId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("SubjectId");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("Subjects", (string)null);
+                });
+
             modelBuilder.Entity("StudentGradeManagement.Models.User", b =>
                 {
                     b.Property<int>("UserId")
@@ -109,6 +172,22 @@ namespace StudentGradeManagement.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("Users", (string)null);
+                });
+
+            modelBuilder.Entity("StudentGradeManagement.Models.AssessmentComponent", b =>
+                {
+                    b.HasOne("StudentGradeManagement.Models.Subject", "Subject")
+                        .WithMany("Components")
+                        .HasForeignKey("SubjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Subject");
+                });
+
+            modelBuilder.Entity("StudentGradeManagement.Models.Subject", b =>
+                {
+                    b.Navigation("Components");
                 });
 #pragma warning restore 612, 618
         }

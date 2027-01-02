@@ -1,15 +1,486 @@
 @page "/subjects"
+@inherits PageBase
+@inject SubjectService SubjectsService
 
-<div class="dashboard-page">
-    <div class="page-heading">
-        <h1>Subjects</h1>
-        <p class="page-subtitle">Subjects, assessments and weightings.</p>
+<div class="subjects-page">
+    <div class="page-heading-row">
+        <div class="page-heading">
+            <h1>Subjects &amp; Assessment Components</h1>
+            <p class="page-subtitle">Create subjects, add assessment components, and keep each weighting total at 100%.</p>
+        </div>
+        <button type="button" class="btn primary" @onclick="StartAddSubject">+ New Subject</button>
     </div>
 
-    <div class="card">
-        <div class="empty-state">
-            <p>There are no subjects yet. This section is coming next.</p>
-            <a class="btn primary" href="/">Back to dashboard</a>
+    @if (showSubjectForm)
+    {
+        <div class="card">
+            <div class="card-heading">
+                <h2>@(editingSubjectId is null ? "New subject" : "Edit subject")</h2>
+                <button type="button" class="btn small" @onclick="CloseSubjectForm">Close</button>
+            </div>
+            <form @onsubmit="SaveSubject">
+                <div class="form-grid">
+                    <label>Subject code
+                        <input @bind="subjectCode" maxlength="20" autocomplete="off" placeholder="e.g. CS-201" />
+                    </label>
+                    <label>Subject name
+                        <input @bind="subjectName" maxlength="100" autocomplete="off" placeholder="e.g. Databases" />
+                    </label>
+                </div>
+                <div class="actions">
+                    <button class="btn primary">@(editingSubjectId is null ? "Create subject" : "Save changes")</button>
+                    <button type="button" class="btn" @onclick="CloseSubjectForm">Cancel</button>
+                </div>
+            </form>
+        </div>
+    }
+
+    <div class="subjects-layout">
+        <div class="card subject-list-card">
+            <div class="toolbar subject-search">
+                <input type="search" value="@search" @oninput="OnSearchChanged"
+                       placeholder="Search by code or name" aria-label="Search subjects" />
+                @if (search != "")
+                {
+                    <button type="button" class="btn" @onclick="ClearSearch">Clear</button>
+                }
+            </div>
+
+            @if (subjects.Count == 0)
+            {
+                <div class="empty-state">
+                    @if (search != "")
+                    {
+                        <p>No subjects match "@search".</p>
+                        <button type="button" class="btn" @onclick="ClearSearch">Clear search</button>
+                    }
+                    else
+                    {
+                        <p>No subjects yet. Create the first subject to add assessment components.</p>
+                        <button type="button" class="btn primary" @onclick="StartAddSubject">+ New Subject</button>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="subject-list">
+                    @foreach (var subject in PagedSubjects)
+                    {
+                        <button type="button" @key="subject.SubjectId"
+                                class="subject-row @(subject.SubjectId == selectedSubjectId ? "selected" : "")"
+                                @onclick="() => SelectSubject(subject.SubjectId)">
+                            <span class="subject-row-title"><strong>@subject.Code</strong> · @subject.Name</span>
+                            <span class="subject-row-meta">
+                                <span>@subject.Components.Count @(subject.Components.Count == 1 ? "component" : "components") · @subject.TotalWeight%</span>
+                                <span class="status-badge @(subject.IsComplete ? "valid" : "draft")">
+                                    @(subject.IsComplete ? "Complete" : $"Draft · {subject.TotalWeight}% total")
+                                </span>
+                            </span>
+                        </button>
+                    }
+                </div>
+
+                <div class="pagination-bar">
+                    <span class="pagination-info">Showing @firstRecord-@lastRecord of @subjects.Count</span>
+                    <div class="pagination-controls">
+                        <button type="button" class="btn small" disabled="@(currentPage <= 1)" @onclick="PreviousPage" aria-label="Previous page">&lt;</button>
+                        @for (var page = 1; page <= TotalPages; page++)
+                        {
+                            var pageNumber = page;
+                            <button type="button" class="btn small @(pageNumber == currentPage ? "primary" : "")"
+                                    @onclick="() => GoToPage(pageNumber)">@pageNumber</button>
+                        }
+                        <button type="button" class="btn small" disabled="@(currentPage >= TotalPages)" @onclick="NextPage" aria-label="Next page">&gt;</button>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <div class="card components-card">
+            @if (Selected is null)
+            {
+                <div class="empty-state">
+                    <p>Select a subject on the left, or create a new subject to start adding assessment components.</p>
+                </div>
+            }
+            else
+            {
+                var subject = Selected!;
+                <div class="components-header">
+                    <div>
+                        <h2>@subject.Code Components &amp; Weightings</h2>
+                        <p class="component-summary">
+                            @subject.Components.Count @(subject.Components.Count == 1 ? "component" : "components")
+                            · Sum: @subject.TotalWeight%
+                            <span class="status-badge @(subject.IsComplete ? "valid" : "draft")">
+                                @(subject.IsComplete ? "Valid" : "Draft")
+                            </span>
+                        </p>
+                    </div>
+                    <div class="actions">
+                        <button type="button" class="btn primary small" disabled="@(!CanAddComponent)" @onclick="StartAddComponent">Add component</button>
+                        <button type="button" class="btn small" @onclick="StartEditSubject">Edit subject</button>
+                        <button type="button" class="btn small danger" @onclick="AskDeleteSubject">Delete subject</button>
+                    </div>
+                </div>
+
+                @if (deleteSubjectId == subject.SubjectId)
+                {
+                    <div class="confirm-banner">
+                        <span>Delete <strong>@subject.Code · @subject.Name</strong> and all @subject.Components.Count component(s)?</span>
+                        <div class="actions">
+                            <button type="button" class="btn small danger" @onclick="() => DeleteSubject(subject.SubjectId)">Yes, delete</button>
+                            <button type="button" class="btn small" @onclick="CancelDeleteSubject">Cancel</button>
+                        </div>
+                    </div>
+                }
+
+                <div class="weight-box">
+                    <div class="weight-bar">
+                        <div class="weight-bar-fill @(subject.IsComplete ? "complete" : "")"
+                             style="width: @(Math.Min(subject.TotalWeight, 100))%"></div>
+                    </div>
+                    <p class="weight-hint">
+                        @if (subject.IsComplete)
+                        {
+                            <text>Weights total 100%. This subject is complete.</text>
+                        }
+                        else if (subject.Components.Count == 0)
+                        {
+                            <text>Add components so the weights total 100%.</text>
+                        }
+                        else
+                        {
+                            <text>Weights total @subject.TotalWeight%. Add @(100 - subject.TotalWeight)% more to reach 100%.</text>
+                        }
+                    </p>
+                </div>
+
+                @if (showComponentForm)
+                {
+                    <div class="component-form">
+                        <h3>@(editingComponentId is null ? "Add assessment component" : "Edit assessment component")</h3>
+                        <form @onsubmit="SaveComponent">
+                            <div class="form-grid">
+                                <label>Component name
+                                    <input @bind="componentName" maxlength="100" autocomplete="off" placeholder="e.g. Coursework" />
+                                </label>
+                                <label>Component type
+                                    <select @bind="componentType">
+                                        @foreach (var type in AssessmentComponent.Types)
+                                        {
+                                            <option value="@type">@type</option>
+                                        }
+                                    </select>
+                                </label>
+                                <label>Max marks
+                                    <input type="number" min="1" max="1000" @bind="maxMarks" />
+                                </label>
+                                <label>Weight %
+                                    <input type="number" min="1" max="100" @bind="weightPercent" />
+                                </label>
+                            </div>
+                            <div class="actions">
+                                <button class="btn primary small">@(editingComponentId is null ? "Add component" : "Save changes")</button>
+                                <button type="button" class="btn small" @onclick="CloseComponentForm">Cancel</button>
+                            </div>
+                        </form>
+                    </div>
+                }
+
+                @if (subject.Components.Count == 0)
+                {
+                    <div class="empty-state">
+                        <p>No components yet. Add up to four components whose weights total 100%.</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Component name</th>
+                                    <th>Type</th>
+                                    <th>Max marks</th>
+                                    <th>Weight %</th>
+                                    <th><span class="sr-only">Actions</span></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var component in subject.Components)
+                                {
+                                    <tr @key="component.ComponentId">
+                                        <td class="cell-main">@component.Name</td>
+                                        <td>@component.Type</td>
+                                        <td>@component.MaxMarks</td>
+                                        <td>@component.WeightPercent%</td>
+                                        <td>
+                                            <div class="row-actions">
+                                                @if (deleteComponentId == component.ComponentId)
+                                                {
+                                                    <span class="confirm-text">Remove?</span>
+                                                    <button type="button" class="btn small danger" @onclick="() => DeleteComponent(component.ComponentId)">Yes, remove</button>
+                                                    <button type="button" class="btn small" @onclick="CancelDeleteComponent">Cancel</button>
+                                                }
+                                                else
+                                                {
+                                                    <button type="button" class="btn small" @onclick="() => StartEditComponent(component)">Edit</button>
+                                                    <button type="button" class="btn small danger" @onclick="() => AskDeleteComponent(component.ComponentId)">Remove</button>
+                                                }
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            }
         </div>
     </div>
 </div>
+
+@code {
+    private const int PageSize = 10;
+
+    private List<Subject> subjects = [];
+    private string search = "";
+    private int currentPage = 1;
+    private int? selectedSubjectId;
+
+    private bool showSubjectForm;
+    private int? editingSubjectId;
+    private string subjectCode = "", subjectName = "";
+
+    private bool showComponentForm;
+    private int? editingComponentId;
+    private string componentName = "";
+    private string componentType = AssessmentComponent.Types[0];
+    private int maxMarks = 100;
+    private int weightPercent = 25;
+
+    private int? deleteSubjectId;
+    private int? deleteComponentId;
+
+    private Subject? Selected => subjects.FirstOrDefault(s => s.SubjectId == selectedSubjectId);
+    private int TotalPages => Math.Max(1, (int)Math.Ceiling(subjects.Count / (double)PageSize));
+    private IEnumerable<Subject> PagedSubjects => subjects.Skip((currentPage - 1) * PageSize).Take(PageSize);
+    private int firstRecord => subjects.Count == 0 ? 0 : (currentPage - 1) * PageSize + 1;
+    private int lastRecord => Math.Min(currentPage * PageSize, subjects.Count);
+    private bool CanAddComponent => Selected is { TotalWeight: < 100 };
+
+    protected override void OnInitialized() => Load();
+
+    private void Load()
+    {
+        Run(() =>
+        {
+            subjects = SubjectsService.SearchSubjects(search);
+
+            if (selectedSubjectId is null || subjects.All(s => s.SubjectId != selectedSubjectId))
+                selectedSubjectId = subjects.FirstOrDefault()?.SubjectId;
+
+            if (currentPage > TotalPages)
+                currentPage = TotalPages;
+        });
+    }
+
+    private void OnSearchChanged(ChangeEventArgs args)
+    {
+        search = args.Value?.ToString() ?? "";
+        currentPage = 1;
+        Load();
+    }
+
+    private void ClearSearch()
+    {
+        search = "";
+        currentPage = 1;
+        Load();
+    }
+
+    private void SelectSubject(int subjectId)
+    {
+        selectedSubjectId = subjectId;
+        deleteSubjectId = null;
+        deleteComponentId = null;
+        CloseSubjectForm();
+        CloseComponentForm();
+        Toast.Clear();
+    }
+
+    private void PreviousPage()
+    {
+        if (currentPage > 1)
+            currentPage--;
+    }
+
+    private void NextPage()
+    {
+        if (currentPage < TotalPages)
+            currentPage++;
+    }
+
+    private void GoToPage(int page)
+    {
+        currentPage = Math.Clamp(page, 1, TotalPages);
+    }
+
+    private void StartAddSubject()
+    {
+        editingSubjectId = null;
+        subjectCode = "";
+        subjectName = "";
+        showSubjectForm = true;
+        deleteSubjectId = null;
+        Toast.Clear();
+    }
+
+    private void StartEditSubject()
+    {
+        var subject = Selected;
+        if (subject is null)
+            return;
+
+        editingSubjectId = subject.SubjectId;
+        subjectCode = subject.Code;
+        subjectName = subject.Name;
+        showSubjectForm = true;
+        deleteSubjectId = null;
+        Toast.Clear();
+    }
+
+    private void CloseSubjectForm()
+    {
+        showSubjectForm = false;
+        editingSubjectId = null;
+        subjectCode = "";
+        subjectName = "";
+    }
+
+    private void SaveSubject()
+    {
+        if (editingSubjectId is null)
+        {
+            int? newId = null;
+            var saved = Run(() =>
+            {
+                var added = SubjectsService.AddSubject(subjectCode, subjectName);
+                newId = added.SubjectId;
+            }, "Subject added.");
+
+            if (!saved)
+                return;
+
+            search = "";
+            currentPage = 1;
+            selectedSubjectId = newId;
+            CloseSubjectForm();
+            Load();
+            return;
+        }
+
+        if (!Run(() => SubjectsService.UpdateSubject(editingSubjectId.Value, subjectCode, subjectName), "Subject updated."))
+            return;
+
+        CloseSubjectForm();
+        Load();
+    }
+
+    private void AskDeleteSubject() => deleteSubjectId = selectedSubjectId;
+
+    private void CancelDeleteSubject() => deleteSubjectId = null;
+
+    private void DeleteSubject(int subjectId)
+    {
+        if (!Run(() => SubjectsService.DeleteSubject(subjectId), "Subject and its components were deleted."))
+            return;
+
+        deleteSubjectId = null;
+        deleteComponentId = null;
+        selectedSubjectId = null;
+        CloseSubjectForm();
+        CloseComponentForm();
+        Load();
+    }
+
+    private void StartAddComponent()
+    {
+        var subject = Selected;
+        if (subject is null || subject.TotalWeight >= 100)
+            return;
+
+        var remaining = 100 - subject.TotalWeight;
+        editingComponentId = null;
+        componentName = "";
+        componentType = AssessmentComponent.Types[0];
+        maxMarks = 100;
+        weightPercent = Math.Min(remaining, 25);
+        showComponentForm = true;
+        deleteComponentId = null;
+        Toast.Clear();
+    }
+
+    private void StartEditComponent(AssessmentComponent component)
+    {
+        editingComponentId = component.ComponentId;
+        componentName = component.Name;
+        componentType = component.Type;
+        maxMarks = component.MaxMarks;
+        weightPercent = component.WeightPercent;
+        showComponentForm = true;
+        deleteComponentId = null;
+        Toast.Clear();
+    }
+
+    private void CloseComponentForm()
+    {
+        showComponentForm = false;
+        editingComponentId = null;
+        componentName = "";
+        componentType = AssessmentComponent.Types[0];
+        maxMarks = 100;
+        weightPercent = 25;
+    }
+
+    private void SaveComponent()
+    {
+        var subject = Selected;
+        if (subject is null)
+            return;
+
+        if (editingComponentId is null)
+        {
+            if (!Run(() => SubjectsService.AddComponent(subject.SubjectId, componentName, componentType, maxMarks, weightPercent), "Component added."))
+                return;
+        }
+        else
+        {
+            if (!Run(() => SubjectsService.UpdateComponent(editingComponentId.Value, componentName, componentType, maxMarks, weightPercent), "Component updated."))
+                return;
+        }
+
+        CloseComponentForm();
+        Load();
+    }
+
+    private void AskDeleteComponent(int componentId)
+    {
+        deleteComponentId = componentId;
+        Toast.Clear();
+    }
+
+    private void CancelDeleteComponent() => deleteComponentId = null;
+
+    private void DeleteComponent(int componentId)
+    {
+        if (!Run(() => SubjectsService.DeleteComponent(componentId), "Component removed."))
+            return;
+
+        deleteComponentId = null;
+        if (editingComponentId == componentId)
+            CloseComponentForm();
+        Load();
+    }
+}
