@@ -12,6 +12,7 @@ public static class ServiceRegistration
     {
         services.AddScoped<AuthService>();
         services.AddScoped<StudentService>();
+        services.AddScoped<SubjectService>();
         services.AddSingleton<ToastService>();
     }
 }

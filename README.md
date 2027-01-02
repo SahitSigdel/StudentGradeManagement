@@ -6,9 +6,9 @@ A Windows desktop app for the Student Grade Management System. It contains the a
 2. **Sign in** — with a username and password, or a quick PIN.
 3. **Forgot password / Forgot PIN** — separate pages that reset one credential after checking the security answer.
 4. **Account Security** — change the password or PIN, lock the session, and log out.
-5. **Dashboard** — the first page after sign in, with a sidebar to move between Dashboard, Students, Subjects and Settings, and a Logout button.
+5. **Dashboard** — the first page after sign in, with a sidebar to move between Dashboard, Students, Subjects and Settings, a gear icon next to Lock for Settings, and a Logout button.
 6. **Students** — add, search, edit and delete student records.
-7. **Subjects** — placeholder page for the next feature.
+7. **Subjects & Assessment Components** — create, edit and delete subjects; add the four assessment component types with max marks and weights; enforce the 100% weighting total and duplicate guards; browse subjects with pagination.
 
 It is built with .NET 10 MAUI Blazor Hybrid and stores the account and students in a local SQLite database through Entity Framework Core. It works without internet.
 
@@ -36,18 +36,18 @@ The database file is created and updated automatically at startup by Entity Fram
 | any signed-out route | Sign-in card or first-run account setup |
 | `/forgot-password` | Forgot Password page |
 | `/forgot-pin` | Forgot PIN page |
-| `/` | Dashboard page with cards linking to Students, Subjects and Settings (only when signed in) |
+| `/` | Dashboard page with cards linking to Students and Subjects; Settings opens from the gear icon next to Lock in the top bar (only when signed in) |
 | `/students` | Student management page: list, search, add, edit and delete (only when signed in) |
-| `/subjects` | Subjects placeholder page, coming next (only when signed in) |
+| `/subjects` | Subjects and assessment components page: subject CRUD, components, weight check and pagination (only when signed in) |
 | `/account` | Settings / account page (only when signed in) |
 | session lock | PIN overlay while the app stays open |
 
 ## How the code is organised
 
 ```
-Models/       User.cs, Student.cs — the Users and Students tables
+Models/       User.cs, Student.cs, Subject.cs, AssessmentComponent.cs — the database tables
 Data/         ApplicationDbContext, AppPaths, ApplicationDbContextFactory and migrations
-Services/     AuthService, StudentService, PasswordHasher, AppLogger, ToastService, AppException
+Services/     AuthService, StudentService, SubjectService, PasswordHasher, AppLogger, ToastService, AppException
 Components/
   Layout/     MainLayout, LoginScreen, LockScreen
   Pages/      Dashboard, Students, Subjects, Security (Settings), ForgotPassword, ForgotPin, NotFound
@@ -60,14 +60,16 @@ The path of one action, such as adding a student:
 
 ## Database and Entity Framework Core
 
-There are two tables:
+There are four tables:
 
 | Model | Table | What it stores |
 |-------|-------|----------------|
 | `User` | `Users` | The single teacher account: `UserId`, `Username`, `PasswordHash`, PIN hash (column `PIN`), `Role`, security question and hashed security answer. |
 | `Student` | `Students` | `StudentId`, unique `StudentNumber`, `FullName`, `Gender`, `DateOfBirth`, `Email`, `Phone`, `Programme` and `EnrollmentDate`. |
+| `Subject` | `Subjects` | `SubjectId`, unique `Code`, `Name` and related assessment components. |
+| `AssessmentComponent` | `AssessmentComponents` | `ComponentId`, `SubjectId`, `Name`, `Type`, `MaxMarks` and `WeightPercent`. |
 
-`Users.Username` and `Students.StudentNumber` are unique, ignoring upper/lower case.
+`Users.Username`, `Students.StudentNumber` and `Subjects.Code` are unique, ignoring upper/lower case. Component names and types are unique inside each subject. Deleting a subject deletes its components.
 
 `MauiProgram.cs` registers `AppPaths`, `AppLogger`, the SQLite `ApplicationDbContext`, and the app services. On startup it calls `database.Database.Migrate()` so a new database is created and pending migrations are applied.
 
@@ -95,6 +97,16 @@ dotnet ef database update --project StudentGradeManagement --startup-project Stu
 - Searching filters by student number, full name, programme, email or phone as you type.
 - Deleting a student asks for confirmation in the table before removing the record.
 
+## Subject and assessment rules
+
+- A subject needs a unique code (up to 20 characters) and a name (up to 100 characters).
+- Component types are limited to **Coursework**, **Practical Exam**, **Group Coursework** and **Unseen Exam**.
+- Max marks must be between 1 and 1000; each component weight must be between 1% and 100%.
+- Duplicate component names and duplicate component types inside the same subject are blocked.
+- A subject can be saved as a draft with weights below 100%, but adding a component that would push the total above 100% is blocked.
+- A subject is marked **Complete / Valid** only when its components total exactly 100%.
+- Subjects are listed 10 per page with prev/next and page number buttons.
+
 ## Libraries
 
 | Library | Licence | Why it is used |
@@ -105,5 +117,5 @@ dotnet ef database update --project StudentGradeManagement --startup-project Stu
 ## Known limits
 
 - One teacher account on each computer.
-- There is no subject, marks or reporting code in this version.
+- Marks entry, academic history and reports are not implemented yet.
 - The database file is not encrypted. Passwords, PINs and security answers are stored only as hashes.

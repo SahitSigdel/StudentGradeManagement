@@ -5,17 +5,20 @@ namespace StudentGradeManagement.Data;
 
 /// <summary>
 /// The bridge between the C# model classes and the SQLite database.
-/// It stores the teacher account (Users) and the student records (Students).
+/// It stores the teacher account, student records, subjects and assessment components.
 /// </summary>
 public class  ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : DbContext(options)
 {
     public DbSet<User> Users => Set<User>();
     public DbSet<Student> Students => Set<Student>();
+    public DbSet<Subject> Subjects => Set<Subject>();
+    public DbSet<AssessmentComponent> AssessmentComponents => Set<AssessmentComponent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ConfigureUsers(modelBuilder);
         ConfigureStudents(modelBuilder);
+        ConfigureSubjects(modelBuilder);
     }
 
     /// <summary>
@@ -79,6 +82,45 @@ public class  ApplicationDbContext(DbContextOptions<ApplicationDbContext> option
             entity.Property(s => s.Phone).IsRequired().HasMaxLength(30);
             entity.Property(s => s.Programme).IsRequired().HasMaxLength(100);
             entity.Property(s => s.EnrollmentDate).IsRequired();
+        });
+    }
+
+    private static void ConfigureSubjects(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Subject>(entity =>
+        {
+            entity.ToTable("Subjects");
+            entity.HasKey(s => s.SubjectId);
+
+            // Unique subject codes. NOCASE makes "CS-201" and "cs-201" count as the same code.
+            entity.Property(s => s.Code)
+                .IsRequired().HasMaxLength(20).UseCollation("NOCASE");
+            entity.HasIndex(s => s.Code).IsUnique();
+
+            entity.Property(s => s.Name).IsRequired().HasMaxLength(100);
+
+            entity.HasMany(s => s.Components)
+                .WithOne(c => c.Subject)
+                .HasForeignKey(c => c.SubjectId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AssessmentComponent>(entity =>
+        {
+            entity.ToTable("AssessmentComponents");
+            entity.HasKey(c => c.ComponentId);
+
+            entity.Property(c => c.Name)
+                .IsRequired().HasMaxLength(100).UseCollation("NOCASE");
+            entity.Property(c => c.Type)
+                .IsRequired().HasMaxLength(40).UseCollation("NOCASE");
+
+            entity.Property(c => c.MaxMarks).IsRequired();
+            entity.Property(c => c.WeightPercent).IsRequired();
+
+            // Duplicate guard: one component per name and per type inside a subject.
+            entity.HasIndex(c => new { c.SubjectId, c.Name }).IsUnique();
+            entity.HasIndex(c => new { c.SubjectId, c.Type }).IsUnique();
         });
     }
 }
